@@ -1,4 +1,6 @@
-Say "Hello"
-Set score to 10
-Add 5 to score
-Say score
+say "Welcome to Mink 0.3"
+
+set score to 10
+add 5 to score
+
+say score
