@@ -1,36 +1,28 @@
-"""
-Mink Intermediate Representation
-Mink 1.0
-"""
-
-class Instruction:
-
-    def __init__(self, action, **arguments):
+class MinkIR:
+    def __init__(
+        self,
+        action,
+        args=None,
+        source="",
+        confidence=1.0
+    ):
         self.action = action
-        self.arguments = arguments
+        self.args = args or []
+        self.source = source
+        self.confidence = confidence
 
     def __repr__(self):
         return (
-            f"Instruction("
+            f"MinkIR("
             f"action={self.action!r}, "
-            f"arguments={self.arguments!r}"
-            f")"
+            f"args={self.args!r}, "
+            f"confidence={self.confidence})"
         )
 
-
-class Program:
-
-    def __init__(self):
-        self.instructions = []
-
-    def add(self, instruction):
-        self.instructions.append(instruction)
-
-    def __iter__(self):
-        return iter(self.instructions)
-
-    def __len__(self):
-        return len(self.instructions)
-
-    def __repr__(self):
-        return repr(self.instructions)
+    def to_dict(self):
+        return {
+            "action": self.action,
+            "args": self.args,
+            "source": self.source,
+            "confidence": self.confidence,
+        }

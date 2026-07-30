@@ -1,147 +1,188 @@
-"""
-Mink Parser
-Mink 1.0
-"""
+import re
 
-from .lexer import tokenize
-from .ir import Instruction, Program
+from .vocabulary import (
+    ALIASES,
+    IGNORED_WORDS
+)
 
-
-def convert_value(token):
-
-    if token.kind == "STRING":
-        return token.value
-
-    if token.kind == "NUMBER":
-
-        if "." in token.value:
-            return float(token.value)
-
-        return int(token.value)
-
-    if token.kind == "WORD":
-
-        if token.value.lower() == "true":
-            return True
-
-        if token.value.lower() == "false":
-            return False
-
-        return token.value
-
-    return token.value
+from .ir import MinkIR
 
 
-def parse_line(line):
+class Parser:
 
-    line = line.strip()
+    def clean_words(self, text):
 
-    if not line:
+        words = text.lower().split()
+
+        return [
+            word
+            for word in words
+            if word not in IGNORED_WORDS
+        ]
+
+    def find_verb(self, words):
+
+        for word in words:
+
+            if word in ALIASES:
+                return word
+
         return None
 
-    if line.startswith("#"):
+    def parse(self, text):
+
+        original = text.strip()
+
+        if not original:
+            return None
+
+        words = self.clean_words(
+            original
+        )
+
+        if not words:
+            return None
+
+        verb = self.find_verb(
+            words
+        )
+
+        if verb is None:
+            return None
+
+        action = ALIASES[
+            verb
+        ]
+
+        # -------------------------
+        # SAY
+        # -------------------------
+
+        if action == "say":
+
+            match = re.search(
+                r'["\'](.*?)["\']',
+                original
+            )
+
+            if match:
+
+                return MinkIR(
+                    action="say",
+                    args=[
+                        match.group(1)
+                    ],
+                    source=original
+                )
+
+            verb_index = (
+                original.lower().find(
+                    verb.lower()
+                )
+            )
+
+            if verb_index >= 0:
+
+                remaining = original[
+                    verb_index
+                    + len(verb):
+                ].strip()
+
+                if remaining:
+
+                    return MinkIR(
+                        action="say",
+                        args=[
+                            remaining
+                        ],
+                        source=original
+                    )
+
+            return None
+
+        # -------------------------
+        # SET
+        # -------------------------
+
+        if action == "set":
+
+            match = re.search(
+                r'\bset\s+'
+                r'(\w+)\s+'
+                r'to\s+'
+                r'(.+)',
+                original,
+                re.IGNORECASE
+            )
+
+            if match:
+
+                return MinkIR(
+                    action="set",
+                    args=[
+                        match.group(1),
+                        match.group(2).strip()
+                    ],
+                    source=original
+                )
+
+            return None
+
+        # -------------------------
+        # ADD
+        # -------------------------
+
+        if action == "add":
+
+            match = re.search(
+                r'\badd\s+'
+                r'(\S+)\s+'
+                r'to\s+'
+                r'(\w+)',
+                original,
+                re.IGNORECASE
+            )
+
+            if match:
+
+                return MinkIR(
+                    action="add",
+                    args=[
+                        match.group(1),
+                        match.group(2)
+                    ],
+                    source=original
+                )
+
+            return None
+
+        # -------------------------
+        # SUBTRACT
+        # -------------------------
+
+        if action == "subtract":
+
+            match = re.search(
+                r'\b'
+                r'(?:subtract|remove)\s+'
+                r'(\S+)\s+'
+                r'(?:from|to)\s+'
+                r'(\w+)',
+                original,
+                re.IGNORECASE
+            )
+
+            if match:
+
+                return MinkIR(
+                    action="subtract",
+                    args=[
+                        match.group(1),
+                        match.group(2)
+                    ],
+                    source=original
+                )
+
+            return None
+
         return None
-
-    tokens = tokenize(line)
-
-    if not tokens:
-        return None
-
-    words = [
-        token.value.lower()
-        for token in tokens
-    ]
-
-    # =========================
-    # SAY
-    # =========================
-
-    if words[0] in (
-        "say",
-        "print",
-        "output"
-    ):
-
-        if len(tokens) < 2:
-            return Instruction(
-                "error",
-                message="Say requires a value"
-            )
-
-        return Instruction(
-            "say",
-            value=convert_value(
-                tokens[1]
-            )
-        )
-
-    # =========================
-    # SET
-    # =========================
-
-    if words[0] in (
-        "set",
-        "let"
-    ):
-
-        if len(tokens) < 4:
-            return Instruction(
-                "error",
-                message="Set requires a name and value"
-            )
-
-        return Instruction(
-            "set",
-            name=tokens[1].value,
-            value=convert_value(
-                tokens[-1]
-            )
-        )
-
-    # =========================
-    # ADD
-    # =========================
-
-    if words[0] == "add":
-
-        if len(tokens) < 4:
-            return Instruction(
-                "error",
-                message="Add requires a value and target"
-            )
-
-        return Instruction(
-            "add",
-            value=convert_value(
-                tokens[1]
-            ),
-            name=tokens[-1].value
-        )
-
-    # =========================
-    # UNKNOWN
-    # =========================
-
-    return Instruction(
-        "unknown",
-        original=line
-    )
-
-
-def parse(text):
-
-    program = Program()
-
-    for line in text.splitlines():
-
-        instruction = parse_line(
-            line
-        )
-
-        if instruction:
-
-            program.add(
-                instruction
-            )
-
-    return program

@@ -1,141 +1,24 @@
-"""
-Mink Context
-Mink 1.0
-"""
-
 class Context:
-
     def __init__(self):
         self.variables = {}
-        self.nouns = {}
-        self.sections = {}
-        self.functions = {}
-        self.state = {}
+        self.objects = {}
+        self.history = []
 
-    # =========================
-    # VARIABLES
-    # =========================
-
-    def set_variable(self, name, value):
+    def set(self, name, value):
         self.variables[name] = value
 
-    def get_variable(self, name):
+    def get(self, name):
         return self.variables.get(name)
 
-    def has_variable(self, name):
+    def has(self, name):
         return name in self.variables
 
-    # =========================
-    # NOUNS
-    # =========================
+    def add_history(self, command):
+        self.history.append(command)
 
-    def create_noun(self, name, noun_type=None):
-
-        self.nouns[name] = {
-            "name": name,
-            "type": noun_type,
-            "properties": {}
+    def describe(self):
+        return {
+            "variables": self.variables,
+            "objects": self.objects,
+            "history": self.history,
         }
-
-        return self.nouns[name]
-
-    def get_noun(self, name):
-        return self.nouns.get(name)
-
-    def has_noun(self, name):
-        return name in self.nouns
-
-    # =========================
-    # PROPERTIES
-    # =========================
-
-    def set_property(
-        self,
-        noun_name,
-        property_name,
-        value
-    ):
-
-        if not self.has_noun(noun_name):
-            self.create_noun(noun_name)
-
-        self.nouns[noun_name]["properties"][property_name] = value
-
-    def get_property(
-        self,
-        noun_name,
-        property_name
-    ):
-
-        noun = self.get_noun(noun_name)
-
-        if noun is None:
-            return None
-
-        return noun["properties"].get(
-            property_name
-        )
-
-    # =========================
-    # SECTIONS
-    # =========================
-
-    def load_section(
-        self,
-        name,
-        data
-    ):
-
-        self.sections[name] = data
-
-    # =========================
-    # FUNCTIONS
-    # =========================
-
-    def register_function(
-        self,
-        name,
-        function
-    ):
-
-        self.functions[name] = function
-
-    # =========================
-    # DEBUG
-    # =========================
-
-    def debug(self):
-
-        print()
-        print("===== MINK CONTEXT =====")
-
-        print("\nVariables:")
-
-        for name, value in self.variables.items():
-            print(
-                f"  {name} = {value}"
-            )
-
-        print("\nNouns:")
-
-        for name, noun in self.nouns.items():
-            print(
-                f"  {name} = {noun}"
-            )
-
-        print("\nSections:")
-
-        for name in self.sections:
-            print(
-                f"  {name}"
-            )
-
-        print("\nFunctions:")
-
-        for name in self.functions:
-            print(
-                f"  {name}"
-            )
-
-        print("========================")
-        print()
