@@ -161,6 +161,14 @@ def main():
 
         return
 
+    if args[0] in ("repl", "console"):
+
+        from repl import MinkREPL
+
+        MinkREPL().start()
+
+        return
+
     if args[0] == "run":
 
         if len(args) < 2:
