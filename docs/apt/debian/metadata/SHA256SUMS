@@ -1,0 +1,4 @@
+35d8dfb0542c27895f4bc14174261326e5e2f983a83546c8130131398d4f17c4  /data/data/com.termux/files/home/mink/repository/debian/dists/stable/Release
+2b458805696b98998c7f5037a4cdc475d5d5819aa95356a7b40d52007920bba8  /data/data/com.termux/files/home/mink/repository/debian/dists/stable/main/binary-arm64/Packages
+4f68e6002958216a4c43d14ca05174ead4192e118524c4938c5aed777fd2128a  /data/data/com.termux/files/home/mink/repository/debian/dists/stable/main/binary-arm64/Packages.gz
+bb608336a9353d1c4e69ae79f2328919e1b44751a8d38a2809db404aa5ff2297  /data/data/com.termux/files/home/mink/repository/debian/releases/mink_0.1.0_arm64.deb
