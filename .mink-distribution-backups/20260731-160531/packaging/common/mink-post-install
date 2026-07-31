@@ -1,0 +1,64 @@
+#!/bin/sh
+
+set -e
+
+MINK_HOME="${MINK_HOME:-$HOME/.mink}"
+
+echo
+echo "================================"
+echo "       MINK INITIALIZATION"
+echo "================================"
+echo
+
+echo "Creating Mink directories..."
+
+mkdir -p \
+    "$MINK_HOME/bin" \
+    "$MINK_HOME/models" \
+    "$MINK_HOME/cache" \
+    "$MINK_HOME/logs" \
+    "$MINK_HOME/config"
+
+echo "Detecting platform..."
+
+OS="unknown"
+
+if [ -n "$TERMUX_VERSION" ]; then
+    OS="termux"
+elif [ "$(uname -s)" = "Linux" ]; then
+    OS="linux"
+elif [ "$(uname -s)" = "Darwin" ]; then
+    OS="macos"
+fi
+
+echo "Platform: $OS"
+
+cat > "$MINK_HOME/config/mink.conf" <<EOF
+MINK_HOME=$MINK_HOME
+MINK_OS=$OS
+AI_ENABLED=true
+AI_AUTOSTART=true
+AI_HOST=127.0.0.1
+AI_PORT=8080
+EOF
+
+echo "Mink configuration created."
+
+if [ -x "$MINK_HOME/bin/mink-init" ]; then
+
+    echo "Preparing Mink AI..."
+
+    "$MINK_HOME/bin/mink-init" \
+        >> "$MINK_HOME/logs/install.log" \
+        2>&1 &
+
+    echo "AI preparation started in background."
+
+fi
+
+touch "$MINK_HOME/config/installed"
+
+echo
+echo "Mink installation complete."
+echo
+

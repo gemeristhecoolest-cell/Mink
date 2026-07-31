@@ -3,157 +3,71 @@ name: Mink Release
 on:
   push:
     tags:
-      - 'v*'
-
-permissions:
-  contents: write
+      - "v*"
 
 jobs:
 
-  build:
-
-    name: Build Mink (${{ matrix.arch }})
-    runs-on: ubuntu-24.04
+  build-linux:
 
     strategy:
-      fail-fast: false
       matrix:
         include:
           - arch: amd64
-            runner_arch: amd64
+            runner: ubuntu-latest
 
           - arch: arm64
-            runner_arch: arm64
+            runner: ubuntu-24.04-arm
 
-          - arch: armhf
-            runner_arch: armhf
+    runs-on: ${{ matrix.runner }}
 
     steps:
 
-      - name: Checkout Mink
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install build tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y g++
-
-      - name: Detect version
+      - name: Read version
         id: version
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "version=$(cat VERSION)" >> "$GITHUB_OUTPUT"
 
-      - name: Build Mink
+      - name: Build
         run: |
-          mkdir -p dist/bin
+          ./build-native.sh
 
-          echo "=== MINK SOURCE TREE ==="
-          find native -type f | sort
-
-          echo "=== BUILDING MINK ==="
-
-          g++ -std=c++17 -O2 \
-            $(find native -name '*.cpp' -type f | sort) \
-            -o dist/bin/mink
-
-          chmod 755 dist/bin/mink
-
-      - name: Test Mink
+      - name: Rename binary
         run: |
-          ./dist/bin/mink --version
-          ./dist/bin/mink --help
+          mkdir -p release
 
-      - name: Build Debian package
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-          ARCH: ${{ matrix.arch }}
+          cp mink-native \
+            "release/mink-${{ steps.version.outputs.version }}-linux-${{ matrix.arch }}"
+
+      - name: Checksum
         run: |
+          cd release
+          sha256sum * > SHA256SUMS
 
-          mkdir -p \
-            dist/package/DEBIAN \
-            dist/package/usr/bin \
-            dist/package/usr/share/mink/examples
-
-          chmod 755 \
-            dist/package \
-            dist/package/DEBIAN \
-            dist/package/usr \
-            dist/package/usr/bin \
-            dist/package/usr/share \
-            dist/package/usr/share/mink \
-            dist/package/usr/share/mink/examples
-
-          cp \
-            dist/bin/mink \
-            dist/package/usr/bin/mink
-
-          chmod 755 \
-            dist/package/usr/bin/mink
-
-          cp examples/*.mink \
-            dist/package/usr/share/mink/examples/ \
-            2>/dev/null || true
-
-          find \
-            dist/package/usr/share/mink/examples \
-            -type f \
-            -exec chmod 644 {} \; \
-            2>/dev/null || true
-
-          cat > dist/package/DEBIAN/control <<CONTROL
-          Package: mink
-          Version: ${VERSION}
-          Section: devel
-          Priority: optional
-          Architecture: ${ARCH}
-          Maintainer: Mink Project
-          Description: Mink programming language
-           A native programming language, compiler, bytecode runtime,
-           and virtual machine.
-          CONTROL
-
-          chmod 644 \
-            dist/package/DEBIAN/control
-
-          dpkg-deb \
-            --build \
-            --root-owner-group \
-            dist/package \
-            "mink_${VERSION}_${ARCH}.deb"
-
-      - name: Upload package artifact
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: mink-${{ matrix.arch }}
-          path: mink_*.deb
-
+          name: mink-linux-${{ matrix.arch }}
+          path: release/*
 
   release:
 
-    name: Create Mink Release
-    needs: build
-    runs-on: ubuntu-24.04
+    needs:
+      - build-linux
+
+    runs-on: ubuntu-latest
 
     steps:
 
-      - name: Checkout Mink
-        uses: actions/checkout@v4
-
-      - name: Download packages
+      - name: Download artifacts
         uses: actions/download-artifact@v4
         with:
-          path: packages
-          pattern: mink-*
-          merge-multiple: true
+          path: release
 
-      - name: Show packages
-        run: |
-          echo "=== PACKAGES ==="
-          find packages -type f -name '*.deb' -print
-
-      - name: Create GitHub Release
+      - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            packages/*.deb
+            release/**/*

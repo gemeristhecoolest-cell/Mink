@@ -1,0 +1,15 @@
+Say "=== MINK CORE TEST ==="
+
+Set name to "Mink"
+Say name
+
+Set a to 10
+Set b to 5
+
+Say a
+Say b
+
+Add 5 to a
+Say a
+
+Say "Core test complete!"

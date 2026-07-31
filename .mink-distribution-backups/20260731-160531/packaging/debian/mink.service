@@ -1,0 +1,22 @@
+[Unit]
+Description=Mink Language and AI Runtime
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+
+User=%i
+
+Environment=MINK_HOME=%h/.mink
+
+ExecStart=%h/.mink/bin/mink-init
+
+Restart=always
+RestartSec=10
+
+# Give Mink time to initialize
+TimeoutStartSec=0
+
+[Install]
+WantedBy=default.target

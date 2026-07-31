@@ -1,286 +1,132 @@
-#!/data/data/com.termux/files/usr/bin/bash
+#!/bin/sh
 
-set -e
+set -eu
 
-VERSION="${1:-0.1.0}"
+ROOT="$(CDPATH= cd -- "$(dirname "$0")" && pwd)"
 
-ROOT="$(cd "$(dirname "$0")" && pwd)"
-DIST="$ROOT/dist"
-REPO="$ROOT/repository/debian"
+VERSION="$(cat "$ROOT/VERSION")"
 
-ARCH_RAW="$(dpkg --print-architecture 2>/dev/null || echo unknown)"
-
-case "$ARCH_RAW" in
-    aarch64)
-        ARCH="arm64"
-        ;;
-    x86_64|amd64)
-        ARCH="amd64"
-        ;;
-    arm|armhf)
-        ARCH="armhf"
-        ;;
-    *)
-        ARCH="$ARCH_RAW"
-        ;;
-esac
-
-PACKAGE_NAME="mink_${VERSION}_${ARCH}.deb"
-
-echo ""
 echo "========================================"
-echo "       MINK RELEASE BUILDER"
+echo "     MINK 0.5.0 RELEASE SPRINT"
 echo "========================================"
+echo
+echo "Version: $VERSION"
+echo
 
-echo ""
-echo "Version:      $VERSION"
-echo "Architecture: $ARCH"
+echo "[1/7] Checking native parity..."
 
-echo ""
-echo "[1/10] Checking source..."
-
-if [ ! -f "$ROOT/native/mink.cpp" ]; then
-    echo "ERROR: native/mink.cpp not found."
+if [ ! -x "$ROOT/mink-native" ]; then
+    echo "Native binary missing."
+    echo "Run:"
+    echo
+    echo "  ./build-native.sh"
     exit 1
 fi
 
-echo "Source OK."
+if [ -x "$ROOT/parity_test.sh" ]; then
 
-echo ""
-echo "[2/10] Building native Mink..."
+    "$ROOT/parity_test.sh"
 
-mkdir -p "$DIST/bin"
+fi
 
-g++ -std=c++17 -O2 \
-    "$ROOT/native/compiler/lexer.cpp" \
-    "$ROOT/native/compiler/ast.cpp" \
-    "$ROOT/native/compiler/parser.cpp" \
-    "$ROOT/native/compiler/bytecode.cpp" \
-    "$ROOT/native/compiler/compiler.cpp" \
-    "$ROOT/native/compiler/vm.cpp" \
-    "$ROOT/native/mink.cpp" \
-    -o "$DIST/bin/mink"
+echo
+echo "[2/7] Creating release directories..."
 
-chmod 755 "$DIST/bin/mink"
-
-echo "Native build complete."
-
-echo ""
-echo "[3/10] Running Mink CLI test..."
-
-"$DIST/bin/mink" --version
-
-"$DIST/bin/mink" --help
-
-echo ""
-echo "CLI test passed."
-
-echo ""
-echo "[4/10] Creating package tree..."
-
-PKG="$DIST/release-deb"
-
-rm -rf "$PKG"
+rm -rf "$ROOT/dist/releases"
 
 mkdir -p \
-    "$PKG/DEBIAN" \
-    "$PKG/usr/bin" \
-    "$PKG/usr/share/mink/examples"
+    "$ROOT/dist/releases" \
+    "$ROOT/dist/packages"
 
-chmod 755 \
-    "$PKG" \
-    "$PKG/DEBIAN" \
-    "$PKG/usr" \
-    "$PKG/usr/bin" \
-    "$PKG/usr/share" \
-    "$PKG/usr/share/mink" \
-    "$PKG/usr/share/mink/examples"
+echo
+echo "[3/7] Detecting host..."
 
-echo ""
-echo "[5/10] Installing Mink into package..."
+OS="$(uname -s)"
+ARCH="$(uname -m)"
 
-cp \
-    "$DIST/bin/mink" \
-    "$PKG/usr/bin/mink"
+echo "OS:   $OS"
+echo "Arch: $ARCH"
 
-chmod 755 \
-    "$PKG/usr/bin/mink"
+echo
+echo "[4/7] Copying native binary..."
 
-cp "$ROOT"/examples/*.mink \
-    "$PKG/usr/share/mink/examples/" \
-    2>/dev/null || true
+case "$ARCH" in
+    aarch64|arm64)
+        TARGET_ARCH="arm64"
+        ;;
+    x86_64|amd64)
+        TARGET_ARCH="amd64"
+        ;;
+    armv7l|armv7)
+        TARGET_ARCH="armhf"
+        ;;
+    i686|i386)
+        TARGET_ARCH="i386"
+        ;;
+    *)
+        echo "Unsupported architecture: $ARCH"
+        exit 1
+        ;;
+esac
 
-find \
-    "$PKG/usr/share/mink/examples" \
-    -type f \
-    -exec chmod 644 {} \;
+if [ "$OS" = "Linux" ]; then
+    TARGET_OS="linux"
+elif [ "$OS" = "Android" ]; then
+    TARGET_OS="android"
+else
+    TARGET_OS="unknown"
+fi
 
-echo ""
-echo "[6/10] Creating package metadata..."
-
-cat > "$PKG/DEBIAN/control" <<EOF
-Package: mink
-Version: $VERSION
-Section: devel
-Priority: optional
-Architecture: $ARCH
-Maintainer: Mink Project
-Description: Mink programming language
- A native programming language, compiler, bytecode runtime,
- and virtual machine.
-EOF
-
-cat > "$PKG/DEBIAN/postinst" <<'EOF'
-#!/bin/sh
-set -e
-
-echo ""
-echo "Mink installed successfully."
-echo "Run: mink --help"
-echo ""
-
-exit 0
-EOF
-
-chmod 644 "$PKG/DEBIAN/control"
-chmod 755 "$PKG/DEBIAN/postinst"
-
-echo ""
-echo "[7/10] Building Debian package..."
-
-mkdir -p \
-    "$REPO/pool/main/m/mink" \
-    "$REPO/dists/stable/main/binary-$ARCH" \
-    "$REPO/releases"
-
-rm -f \
-    "$REPO/releases"/mink_*.deb
-
-dpkg-deb \
-    --build \
-    "$PKG" \
-    "$REPO/releases/$PACKAGE_NAME"
+ARTIFACT="mink-${VERSION}-${TARGET_OS}-${TARGET_ARCH}"
 
 cp \
-    "$REPO/releases/$PACKAGE_NAME" \
-    "$REPO/pool/main/m/mink/$PACKAGE_NAME"
+    "$ROOT/mink-native" \
+    "$ROOT/dist/releases/$ARTIFACT"
 
-echo ""
-echo "[8/10] Generating Packages index..."
+chmod 755 \
+    "$ROOT/dist/releases/$ARTIFACT"
 
-INDEX="$REPO/dists/stable/main/binary-$ARCH"
+echo
+echo "[5/7] Generating checksum..."
 
-rm -f \
-    "$INDEX/Packages" \
-    "$INDEX/Packages.gz"
-
-PACKAGE="$REPO/pool/main/m/mink/$PACKAGE_NAME"
-
-SIZE=$(wc -c < "$PACKAGE" | tr -d ' ')
-MD5=$(md5sum "$PACKAGE" | awk '{print $1}')
-SHA256=$(sha256sum "$PACKAGE" | awk '{print $1}')
-
-cat > "$INDEX/Packages" <<EOF
-Package: mink
-Version: $VERSION
-Architecture: $ARCH
-Maintainer: Mink Project
-Filename: pool/main/m/mink/$PACKAGE_NAME
-Size: $SIZE
-MD5sum: $MD5
-SHA256: $SHA256
-Description: Mink programming language
- A native programming language, compiler, bytecode runtime,
- and virtual machine.
-
-EOF
-
-gzip -9 -c \
-    "$INDEX/Packages" \
-    > "$INDEX/Packages.gz"
-
-echo ""
-echo "[9/10] Generating Release metadata..."
-
-DIST_DIR="$REPO/dists/stable"
-
-PACKAGES_SIZE=$(wc -c < "$INDEX/Packages" | tr -d ' ')
-PACKAGES_MD5=$(md5sum "$INDEX/Packages" | awk '{print $1}')
-PACKAGES_SHA256=$(sha256sum "$INDEX/Packages" | awk '{print $1}')
-
-PACKAGES_GZ_SIZE=$(wc -c < "$INDEX/Packages.gz" | tr -d ' ')
-PACKAGES_GZ_MD5=$(md5sum "$INDEX/Packages.gz" | awk '{print $1}')
-PACKAGES_GZ_SHA256=$(sha256sum "$INDEX/Packages.gz" | awk '{print $1}')
-
-cat > "$DIST_DIR/Release" <<EOF
-Origin: Mink Project
-Label: Mink
-Suite: stable
-Codename: stable
-Version: $VERSION
-Architectures: $ARCH
-Components: main
-Description: Mink Programming Language Repository
-
-MD5Sum:
- $PACKAGES_MD5 $PACKAGES_SIZE main/binary-$ARCH/Packages
- $PACKAGES_GZ_MD5 $PACKAGES_GZ_SIZE main/binary-$ARCH/Packages.gz
-
-SHA256:
- $PACKAGES_SHA256 $PACKAGES_SIZE main/binary-$ARCH/Packages
- $PACKAGES_GZ_SHA256 $PACKAGES_GZ_SIZE main/binary-$ARCH/Packages.gz
-EOF
-
-echo ""
-echo "[10/10] Creating release manifest..."
-
-mkdir -p "$REPO/metadata"
+cd "$ROOT/dist/releases"
 
 sha256sum \
-    "$DIST_DIR/Release" \
-    "$INDEX/Packages" \
-    "$INDEX/Packages.gz" \
-    "$REPO/releases/$PACKAGE_NAME" \
-    > "$REPO/metadata/SHA256SUMS"
+    "$ARTIFACT" \
+    > "$ARTIFACT.sha256"
 
-cat > "$REPO/releases/manifest.txt" <<EOF
-Mink Release
-============
+cd "$ROOT"
 
-Version: $VERSION
-Architecture: $ARCH
+echo
+echo "[6/7] Building Debian package..."
 
-Package:
-$PACKAGE_NAME
+if [ "$TARGET_OS" = "linux" ]; then
 
-Status:
-Build successful.
-APT metadata generated.
-Repository ready for signing.
-EOF
+    "$ROOT/packaging/debian/build-deb.sh"
 
-echo ""
+fi
+
+echo
+echo "[7/7] Release summary"
+
+echo
+echo "Artifacts:"
+find "$ROOT/dist/releases" \
+    -maxdepth 1 \
+    -type f \
+    -printf "  %f\n" \
+    2>/dev/null || true
+
+echo
+echo "Packages:"
+find "$ROOT/dist/packages" \
+    -maxdepth 1 \
+    -type f \
+    -printf "  %f\n" \
+    2>/dev/null || true
+
+echo
 echo "========================================"
-echo " MINK RELEASE BUILD SUCCESSFUL"
+echo " MINK RELEASE BUILD COMPLETE"
 echo "========================================"
-
-echo ""
-echo "Version:"
-echo "$VERSION"
-
-echo ""
-echo "Architecture:"
-echo "$ARCH"
-
-echo ""
-echo "Package:"
-echo "$REPO/releases/$PACKAGE_NAME"
-
-echo ""
-echo "APT Repository:"
-echo "$REPO"
-
-echo ""
-echo "Next step:"
-echo "Sign Release metadata and publish repository."
 

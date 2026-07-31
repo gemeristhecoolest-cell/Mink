@@ -1,0 +1,12 @@
+Package: mink
+Version: 0.5.0
+Architecture: aarch64
+Maintainer: Mink Project
+Filename: pool/main/m/mink/mink_0.5.0_aarch64.deb
+Size: 49252
+MD5sum: 9a68c9de8fa347a8a7ed1fa97c4d54ce
+SHA256: 5d02520bc0148bcd4d2c6e5619fc1862dee6f74b29ede57d556d961322e57bf2
+Description: Mink programming language
+ A native programming language, compiler, bytecode runtime,
+ and virtual machine.
+
