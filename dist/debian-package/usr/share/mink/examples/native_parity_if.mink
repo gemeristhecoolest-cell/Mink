@@ -1,0 +1,7 @@
+Set score to 15
+If score is greater than 10
+    Say "High score"
+Else
+    Say "Low score"
+End
+Say "Finished"

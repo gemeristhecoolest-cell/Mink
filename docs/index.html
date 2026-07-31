@@ -8,29 +8,27 @@
 
 <h1>Mink Programming Language</h1>
 
-<p>Universal package distribution for Mink.</p>
+<h2>Debian / Ubuntu</h2>
+
+<pre>
+echo "deb [trusted=yes] https://gemeristhecoolest-cell.github.io/Mink/apt stable main" | sudo tee /etc/apt/sources.list.d/mink.list
+sudo apt update
+sudo apt install mink
+</pre>
 
 <h2>Termux</h2>
 
 <pre>
-curl -fsSL https://gemeristhecoolest-cell.github.io/Mink/install-termux.sh | bash
+echo "deb [trusted=yes] https://gemeristhecoolest-cell.github.io/Mink/termux stable main" > $PREFIX/etc/apt/sources.list.d/mink.list
+pkg update
 pkg install mink
 </pre>
 
-<h2>Debian / Ubuntu</h2>
+<h2>GitHub</h2>
 
-<pre>
-curl -fsSL https://gemeristhecoolest-cell.github.io/Mink/install-debian.sh | sudo bash
-sudo apt install mink
-</pre>
-
-<h2>Project</h2>
-
-<p>
 <a href="https://github.com/gemeristhecoolest-cell/Mink">
-Mink on GitHub
+Mink Repository
 </a>
-</p>
 
 </body>
 </html>
