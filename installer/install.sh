@@ -1,148 +1,179 @@
 #!/bin/sh
-
 set -e
 
-MINK_HOME="${MINK_HOME:-$HOME/.mink}"
+VERSION="${MINK_VERSION:-0.5.0}"
+REPO="${MINK_REPO:-YOUR_GITHUB_USERNAME/YOUR_MINK_REPO}"
+BASE_URL="https://github.com/${REPO}/releases/download/v${VERSION}"
 
+echo "========================================"
+echo "        MINK UNIVERSAL INSTALLER"
+echo "========================================"
 echo
-echo "================================"
-echo "        MINK INSTALLER"
-echo "================================"
+echo "Version: $VERSION"
 echo
 
-echo "[1/7] Detecting operating system..."
+OS="$(uname -s 2>/dev/null || echo unknown)"
+ARCH="$(uname -m 2>/dev/null || echo unknown)"
 
-OS="unknown"
-
-if [ -n "$TERMUX_VERSION" ]; then
-    OS="termux"
-elif [ "$(uname -s)" = "Linux" ]; then
-    OS="linux"
-elif [ "$(uname -s)" = "Darwin" ]; then
-    OS="macos"
-elif [ "$(uname -s)" = "MINGW"* ]; then
-    OS="windows"
+if [ -n "${TERMUX_VERSION:-}" ]; then
+    PLATFORM="termux"
+else
+    PLATFORM="linux"
 fi
 
-echo "Detected: $OS"
+case "$ARCH" in
+    aarch64|arm64)
+        MINK_ARCH="arm64"
+        ;;
+    x86_64|amd64)
+        MINK_ARCH="amd64"
+        ;;
+    armv7l|armv7|armhf|arm)
+        MINK_ARCH="armhf"
+        ;;
+    i686|i386)
+        MINK_ARCH="i386"
+        ;;
+    *)
+        echo "ERROR: Unsupported architecture: $ARCH"
+        exit 1
+        ;;
+esac
 
+echo "Platform:    $PLATFORM"
+echo "Architecture: $MINK_ARCH"
 echo
-echo "[2/7] Creating Mink directories..."
 
-mkdir -p \
-    "$MINK_HOME/bin" \
-    "$MINK_HOME/models" \
-    "$MINK_HOME/cache" \
-    "$MINK_HOME/logs" \
-    "$MINK_HOME/config"
+if [ "$PLATFORM" = "termux" ]; then
 
-echo
-echo "[3/7] Installing Mink configuration..."
+    echo "[1/4] Installing Mink for Termux..."
 
-cat > "$MINK_HOME/config/mink.conf" <<EOF
-MINK_HOME=$MINK_HOME
-MINK_OS=$OS
-AI_ENABLED=true
-AI_AUTOSTART=true
-AI_HOST=127.0.0.1
-AI_PORT=8080
-EOF
+    PREFIX="${PREFIX:-$HOME/.local}"
 
-echo
-echo "[4/7] Detecting hardware..."
+    mkdir -p "$PREFIX/bin"
 
-uname -a > "$MINK_HOME/config/system.info"
+    BINARY_URL="$BASE_URL/mink-${VERSION}-${MINK_ARCH}-termux"
 
-if command -v uname >/dev/null 2>&1; then
-    uname -m > "$MINK_HOME/config/architecture"
-fi
+    echo "Downloading:"
+    echo "$BINARY_URL"
+    echo
 
-if command -v nproc >/dev/null 2>&1; then
-    nproc > "$MINK_HOME/config/cpu-cores"
-fi
-
-if command -v free >/dev/null 2>&1; then
-    free -h > "$MINK_HOME/config/memory"
-fi
-
-echo
-echo "[5/7] Installing Mink components..."
-
-if [ -d "$(dirname "$0")/../bin" ]; then
-
-    cp -r "$(dirname "$0")/../bin/"* \
-        "$MINK_HOME/bin/" \
-        2>/dev/null || true
-
-fi
-
-chmod +x "$MINK_HOME/bin/"* 2>/dev/null || true
-
-echo
-echo "[6/7] Configuring automatic startup..."
-
-if [ "$OS" = "termux" ]; then
-
-    echo "Configuring Termux startup."
-
-    mkdir -p "$HOME/.termux/boot"
-
-    if [ -f "$MINK_HOME/bin/mink-boot" ]; then
-
-        cp "$MINK_HOME/bin/mink-boot" \
-            "$HOME/.termux/boot/mink"
-
+    if command -v curl >/dev/null 2>&1; then
+        curl -fL "$BINARY_URL" -o "$PREFIX/bin/mink"
+    elif command -v wget >/dev/null 2>&1; then
+        wget -O "$PREFIX/bin/mink" "$BINARY_URL"
+    else
+        echo "ERROR: curl or wget is required."
+        exit 1
     fi
 
-    chmod +x "$HOME/.termux/boot/mink" \
-        2>/dev/null || true
+    chmod 755 "$PREFIX/bin/mink"
 
-    echo "Termux boot integration configured."
+    case ":${PATH}:" in
+        *":$PREFIX/bin:"*)
+            ;;
+        *)
+            echo
+            echo "Add this to your shell profile:"
+            echo
+            echo "export PATH=\"$PREFIX/bin:\$PATH\""
+            ;;
+    esac
 
-elif [ "$OS" = "linux" ]; then
+else
 
-    echo "Linux detected."
+    echo "[1/4] Installing Mink for Linux..."
 
-    if command -v systemctl >/dev/null 2>&1; then
+    if command -v apt-get >/dev/null 2>&1; then
 
-        echo "systemd detected."
+        echo "[2/4] Debian-based Linux detected."
 
-        echo "System service configuration will be installed."
+        TMP_DIR="$(mktemp -d)"
+        trap 'rm -rf "$TMP_DIR"' EXIT
+
+        DEB_URL="$BASE_URL/mink_${VERSION}_${MINK_ARCH}.deb"
+
+        echo "Downloading:"
+        echo "$DEB_URL"
+        echo
+
+        if command -v curl >/dev/null 2>&1; then
+            curl -fL "$DEB_URL" -o "$TMP_DIR/mink.deb"
+        elif command -v wget >/dev/null 2>&1; then
+            wget -O "$TMP_DIR/mink.deb" "$DEB_URL"
+        else
+            echo "ERROR: curl or wget is required."
+            exit 1
+        fi
+
+        echo
+        echo "[3/4] Installing Debian package..."
+
+        if [ "$(id -u)" -eq 0 ]; then
+            dpkg -i "$TMP_DIR/mink.deb"
+        elif command -v sudo >/dev/null 2>&1; then
+            sudo dpkg -i "$TMP_DIR/mink.deb"
+        else
+            echo "ERROR: Root privileges or sudo are required."
+            exit 1
+        fi
 
     else
 
-        echo "systemd not available."
+        echo "[2/4] Generic Linux detected."
+
+        INSTALL_DIR="${MINK_INSTALL_DIR:-$HOME/.local/bin}"
+
+        mkdir -p "$INSTALL_DIR"
+
+        BINARY_URL="$BASE_URL/mink-${VERSION}-${MINK_ARCH}-linux"
+
+        echo "Downloading:"
+        echo "$BINARY_URL"
+        echo
+
+        if command -v curl >/dev/null 2>&1; then
+            curl -fL "$BINARY_URL" -o "$INSTALL_DIR/mink"
+        elif command -v wget >/dev/null 2>&1; then
+            wget -O "$INSTALL_DIR/mink" "$BINARY_URL"
+        else
+            echo "ERROR: curl or wget is required."
+            exit 1
+        fi
+
+        chmod 755 "$INSTALL_DIR/mink"
+
+        echo
+        echo "Mink installed to:"
+        echo "$INSTALL_DIR/mink"
+
+        case ":${PATH}:" in
+            *":$INSTALL_DIR:"*)
+                ;;
+            *)
+                echo
+                echo "Add this to your shell profile:"
+                echo
+                echo "export PATH=\"$INSTALL_DIR:\$PATH\""
+                ;;
+        esac
 
     fi
 
 fi
 
 echo
-echo "[7/7] Finalizing installation..."
+echo "[4/4] Verifying installation..."
 
-touch "$MINK_HOME/config/initialized"
-
-echo
-echo "Mink installation complete."
-echo
-
-echo "Mink Home:"
-echo "$MINK_HOME"
-
-echo
-echo "Starting Mink..."
-
-if [ -x "$MINK_HOME/bin/mink-init" ]; then
-
-    "$MINK_HOME/bin/mink-init" \
-        >> "$MINK_HOME/logs/install.log" \
-        2>&1
-
+if command -v mink >/dev/null 2>&1; then
+    echo
+    mink --version
+    echo
+    echo "========================================"
+    echo " MINK INSTALLATION SUCCESSFUL"
+    echo "========================================"
+else
+    echo
+    echo "Mink was installed, but it is not currently in PATH."
+    echo "Restart your terminal or update PATH as shown above."
 fi
-
-echo
-echo "================================"
-echo "          MINK READY"
-echo "================================"
-echo
-

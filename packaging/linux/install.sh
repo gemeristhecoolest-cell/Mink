@@ -1,30 +1,44 @@
 #!/bin/sh
 
-set -e
+set -eu
 
 PREFIX="${PREFIX:-/usr/local}"
 
-echo "Installing Mink..."
+ROOT="$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)"
 
-mkdir -p "$PREFIX/bin"
-mkdir -p "$PREFIX/lib/mink"
+VERSION="$(cat "$ROOT/VERSION")"
 
-if [ ! -f "dist/bin/mink" ]; then
-    echo "Mink error: native binary not found."
-    echo "Build Mink first."
+echo "========================================"
+echo "        MINK LINUX INSTALLER"
+echo "========================================"
+echo
+echo "Version: $VERSION"
+echo "Prefix:  $PREFIX"
+echo
+
+if [ ! -f "$ROOT/dist/bin/mink" ]; then
+    echo "Mink native binary not found."
+    echo
+    echo "Build it first:"
+    echo
+    echo "  ./build-native.sh"
     exit 1
 fi
 
-cp dist/bin/mink \
+mkdir -p "$PREFIX/bin"
+
+cp "$ROOT/dist/bin/mink" \
    "$PREFIX/bin/mink"
 
-chmod +x \
+chmod 755 \
    "$PREFIX/bin/mink"
 
-echo ""
-echo "Mink installed successfully."
-echo ""
+echo
+echo "Mink installed."
+echo
 echo "Run:"
-echo ""
-echo "    mink"
-echo ""
+echo
+echo "  mink --version"
+echo "  mink --help"
+echo
+

@@ -1,0 +1,6 @@
+set score to 15
+
+if score > 10:
+    say "High score"
+
+say "Finished"

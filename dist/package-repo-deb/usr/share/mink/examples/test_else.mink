@@ -1,0 +1,8 @@
+set score to 5
+
+if score > 10:
+    say "High score"
+else:
+    say "Keep trying"
+
+say "Finished"

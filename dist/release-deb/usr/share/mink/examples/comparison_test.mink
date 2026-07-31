@@ -1,0 +1,16 @@
+Set a to 10
+Set b to 5
+
+If a is greater than b
+    Say "greater"
+End
+
+If a is less than b
+    Say "less"
+Else
+    Say "not less"
+End
+
+If a is equal to 10
+    Say "equal"
+End

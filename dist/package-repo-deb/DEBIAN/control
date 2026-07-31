@@ -1,0 +1,9 @@
+Package: mink
+Version: 0.5.0
+Section: devel
+Priority: optional
+Architecture: arm64
+Maintainer: Mink Project
+Description: Mink programming language
+ Mink is a native programming language with a compiler,
+ bytecode runtime, and virtual machine.

@@ -1,0 +1,16 @@
+Origin: Mink Project
+Label: Mink
+Suite: stable
+Codename: stable
+Version: 0.5.0
+Architectures: arm64
+Components: main
+Description: Mink Programming Language Repository
+
+MD5Sum:
+ 6539c40ab0ea857aab9c889c7dc7e011 418 main/binary-arm64/Packages
+ 1aa4f76250bad0282c081d2f1a877ea1 321 main/binary-arm64/Packages.gz
+
+SHA256:
+ d6e41e17aac88f3d240314339c925de7a701b814d1a95faf9d2d196e1028753f 418 main/binary-arm64/Packages
+ 64b3d358e9aa9a443ef7682d96fbc4c2d8b0ccf91003166847a3e053aea4fb1a 321 main/binary-arm64/Packages.gz

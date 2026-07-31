@@ -1,0 +1,106 @@
+#!/bin/sh
+
+set -eu
+
+ROOT="$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)"
+
+VERSION="$(cat "$ROOT/VERSION")"
+
+ARCH_RAW="$(dpkg --print-architecture 2>/dev/null || uname -m)"
+
+case "$ARCH_RAW" in
+    arm64|aarch64)
+        ARCH="arm64"
+        ;;
+    amd64|x86_64)
+        ARCH="amd64"
+        ;;
+    armhf|armv7l)
+        ARCH="armhf"
+        ;;
+    i386|i686)
+        ARCH="i386"
+        ;;
+    *)
+        echo "Unsupported Debian architecture: $ARCH_RAW"
+        exit 1
+        ;;
+esac
+
+PKG_ROOT="$ROOT/dist/deb/mink"
+
+PACKAGE="mink_${VERSION}_${ARCH}.deb"
+
+echo "========================================"
+echo "        MINK DEBIAN PACKAGE"
+echo "========================================"
+echo
+echo "Version: $VERSION"
+echo "Arch:    $ARCH"
+echo
+
+rm -rf "$PKG_ROOT"
+
+mkdir -p \
+    "$PKG_ROOT/DEBIAN" \
+    "$PKG_ROOT/usr/bin" \
+    "$PKG_ROOT/usr/share/mink/examples"
+
+if [ ! -f "$ROOT/dist/bin/mink" ]; then
+    echo "Native binary not found."
+    echo "Run ./build-native.sh first."
+    exit 1
+fi
+
+cp \
+    "$ROOT/dist/bin/mink" \
+    "$PKG_ROOT/usr/bin/mink"
+
+chmod 755 \
+    "$PKG_ROOT/usr/bin/mink"
+
+cp "$ROOT"/examples/*.mink \
+    "$PKG_ROOT/usr/share/mink/examples/" \
+    2>/dev/null || true
+
+cat > "$PKG_ROOT/DEBIAN/control" <<EOF2
+Package: mink
+Version: $VERSION
+Section: devel
+Priority: optional
+Architecture: $ARCH
+Maintainer: Mink Project
+Description: Mink programming language
+ A native programming language with compiler,
+ bytecode runtime, and virtual machine.
+EOF2
+
+cat > "$PKG_ROOT/DEBIAN/postinst" <<'EOF2'
+#!/bin/sh
+
+echo
+echo "Mink $VERSION installed successfully."
+echo
+echo "Try:"
+echo "  mink --version"
+echo "  mink --help"
+echo
+
+exit 0
+EOF2
+
+chmod 755 "$PKG_ROOT/DEBIAN/postinst"
+
+mkdir -p "$ROOT/dist/packages"
+
+dpkg-deb \
+    --build \
+    "$PKG_ROOT" \
+    "$ROOT/dist/packages/$PACKAGE"
+
+echo
+echo "Package created:"
+echo
+echo "  dist/packages/$PACKAGE"
+echo
+

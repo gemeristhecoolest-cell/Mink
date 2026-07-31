@@ -1,0 +1,7 @@
+Origin: Mink Project
+Label: Mink
+Suite: stable
+Codename: stable
+Architectures: aarch64
+Components: main
+Description: Mink Programming Language Repository

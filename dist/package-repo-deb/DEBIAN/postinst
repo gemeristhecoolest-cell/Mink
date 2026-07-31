@@ -1,0 +1,12 @@
+#!/bin/sh
+set -e
+
+echo
+echo "Mink installed successfully."
+echo
+echo "Try:"
+echo "  mink --version"
+echo "  mink --help"
+echo
+
+exit 0

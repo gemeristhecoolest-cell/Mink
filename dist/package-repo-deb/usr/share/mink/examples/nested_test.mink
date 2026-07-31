@@ -1,0 +1,11 @@
+Set score to 100
+
+If score is greater than 50
+    If score is greater than 90
+        Say "Excellent"
+    Else
+        Say "Good"
+    End
+Else
+    Say "Keep practicing"
+End

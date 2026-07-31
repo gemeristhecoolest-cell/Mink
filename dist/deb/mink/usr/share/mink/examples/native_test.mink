@@ -1,0 +1,5 @@
+Say "Hello from the real Mink language!"
+
+Set score to 10
+Add 5 to score
+Say score
