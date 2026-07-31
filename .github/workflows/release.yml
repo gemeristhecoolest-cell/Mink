@@ -1,0 +1,184 @@
+name: Mink Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+
+  build:
+
+    name: Build Mink
+    runs-on: ubuntu-24.04
+
+    steps:
+
+      - name: Checkout Mink
+        uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++
+
+      - name: Build Mink
+        run: |
+          mkdir -p dist/bin
+
+          g++ -std=c++17 -O2 \
+            native/compiler/lexer.cpp \
+            native/compiler/ast.cpp \
+            native/compiler/parser.cpp \
+            native/compiler/bytecode.cpp \
+            native/compiler/compiler.cpp \
+            native/compiler/vm.cpp \
+            native/mink.cpp \
+            -o dist/bin/mink
+
+          chmod 755 dist/bin/mink
+
+      - name: Test Mink CLI
+        run: |
+          ./dist/bin/mink --version
+          ./dist/bin/mink --help
+
+      - name: Detect version
+        id: version
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Build Debian package
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+
+          mkdir -p \
+            dist/package/DEBIAN \
+            dist/package/usr/bin \
+            dist/package/usr/share/mink/examples
+
+          chmod 755 \
+            dist/package \
+            dist/package/DEBIAN \
+            dist/package/usr \
+            dist/package/usr/bin \
+            dist/package/usr/share \
+            dist/package/usr/share/mink \
+            dist/package/usr/share/mink/examples
+
+          cp \
+            dist/bin/mink \
+            dist/package/usr/bin/mink
+
+          chmod 755 \
+            dist/package/usr/bin/mink
+
+          cp examples/*.mink \
+            dist/package/usr/share/mink/examples/ \
+            2>/dev/null || true
+
+          chmod 644 \
+            dist/package/usr/share/mink/examples/*.mink \
+            2>/dev/null || true
+
+          cat > dist/package/DEBIAN/control <<CONTROL
+          Package: mink
+          Version: ${VERSION}
+          Section: devel
+          Priority: optional
+          Architecture: amd64
+          Maintainer: Mink Project
+          Description: Mink programming language
+           A native programming language, compiler, bytecode runtime,
+           and virtual machine.
+          CONTROL
+
+          chmod 644 dist/package/DEBIAN/control
+
+          dpkg-deb \
+            --build \
+            dist/package \
+            "mink_${VERSION}_amd64.deb"
+
+      - name: Generate APT repository
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+
+          mkdir -p \
+            repository/debian/pool/main/m/mink \
+            repository/debian/dists/stable/main/binary-amd64
+
+          cp \
+            "mink_${VERSION}_amd64.deb" \
+            repository/debian/pool/main/m/mink/
+
+          PACKAGE="repository/debian/pool/main/m/mink/mink_${VERSION}_amd64.deb"
+
+          SIZE=$(wc -c < "$PACKAGE")
+          MD5=$(md5sum "$PACKAGE" | awk '{print $1}')
+          SHA256=$(sha256sum "$PACKAGE" | awk '{print $1}')
+
+          cat > repository/debian/dists/stable/main/binary-amd64/Packages <<PACKAGES
+          Package: mink
+          Version: ${VERSION}
+          Architecture: amd64
+          Maintainer: Mink Project
+          Filename: pool/main/m/mink/mink_${VERSION}_amd64.deb
+          Size: ${SIZE}
+          MD5sum: ${MD5}
+          SHA256: ${SHA256}
+          Description: Mink programming language
+           A native programming language, compiler, bytecode runtime,
+           and virtual machine.
+
+          PACKAGES
+
+          gzip -9 -c \
+            repository/debian/dists/stable/main/binary-amd64/Packages \
+            > repository/debian/dists/stable/main/binary-amd64/Packages.gz
+
+          cd repository/debian/dists/stable/main/binary-amd64
+
+          PACKAGES_SIZE=$(wc -c < Packages)
+          PACKAGES_MD5=$(md5sum Packages | awk '{print $1}')
+          PACKAGES_SHA256=$(sha256sum Packages | awk '{print $1}')
+
+          PACKAGES_GZ_SIZE=$(wc -c < Packages.gz)
+          PACKAGES_GZ_MD5=$(md5sum Packages.gz | awk '{print $1}')
+          PACKAGES_GZ_SHA256=$(sha256sum Packages.gz | awk '{print $1}')
+
+          cd ../../..
+
+          cat > Release <<RELEASE
+          Origin: Mink Project
+          Label: Mink
+          Suite: stable
+          Codename: stable
+          Version: ${VERSION}
+          Architectures: amd64
+          Components: main
+          Description: Mink Programming Language Repository
+
+          MD5Sum:
+           ${PACKAGES_MD5} ${PACKAGES_SIZE} main/binary-amd64/Packages
+           ${PACKAGES_GZ_MD5} ${PACKAGES_GZ_SIZE} main/binary-amd64/Packages.gz
+
+          SHA256:
+           ${PACKAGES_SHA256} ${PACKAGES_SIZE} main/binary-amd64/Packages
+           ${PACKAGES_GZ_SHA256} ${PACKAGES_GZ_SIZE} main/binary-amd64/Packages.gz
+          RELEASE
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            mink_*.deb
+            repository/debian/dists/stable/Release
+            repository/debian/dists/stable/main/binary-amd64/Packages
+            repository/debian/dists/stable/main/binary-amd64/Packages.gz
