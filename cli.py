@@ -4,23 +4,82 @@ import os
 from core.executor import Executor
 
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 
 
 def show_help():
+
     print("""
-Mink 0.3
+Mink 0.4
 
 Usage:
-    mink                     Start interactive Mink console
-    mink repl                Start interactive Mink console
-    mink run <file>          Run a Mink program
-    mink test                Run Mink tests
-    mink doctor              Check Mink installation
-    mink ai status            Show AI status
-    mink version             Show Mink version
-    mink help                Show this help
+
+    mink
+        Start the interactive Mink console
+
+    mink <file>.mink
+        Run a Mink program
+
+    mink run <file>.mink
+        Run a Mink program
+
+    mink -c "<code>"
+        Execute Mink code directly
+
+    mink repl
+        Start the interactive console
+
+    mink test
+        Run tests
+
+    mink doctor
+        Check the Mink installation
+
+    mink ai status
+        Show AI status
+
+    mink version
+        Show Mink version
+
+    mink help
+        Show this help
 """)
+
+
+def execute_code(code):
+
+    executor = Executor()
+
+    lines = code.splitlines()
+
+    for line in lines:
+
+        line = line.strip()
+
+        if not line:
+            continue
+
+        if line.startswith("#"):
+            continue
+
+        success = executor.execute(
+            line
+        )
+
+        if not success:
+
+            print(
+                "Mink error: "
+                "unknown command:"
+            )
+
+            print(
+                line
+            )
+
+            return 1
+
+    return 0
 
 
 def run_file(filename):
@@ -29,7 +88,8 @@ def run_file(filename):
 
         print(
             f"Mink error: "
-            f"file not found: {filename}"
+            f"file not found: "
+            f"{filename}"
         )
 
         return 1
@@ -59,7 +119,23 @@ def run_file(filename):
 
                 try:
 
-                    executor.execute(line)
+                    success = executor.execute(
+                        line
+                    )
+
+                    if not success:
+
+                        print(
+                            f"Mink error "
+                            f"at line "
+                            f"{line_number}:"
+                        )
+
+                        print(
+                            line
+                        )
+
+                        return 1
 
                 except Exception as error:
 
@@ -75,7 +151,8 @@ def run_file(filename):
     except Exception as error:
 
         print(
-            f"Mink error: {error}"
+            f"Mink error: "
+            f"{error}"
         )
 
         return 1
@@ -93,6 +170,10 @@ def repl():
 
     print(
         "Interactive console"
+    )
+
+    print(
+        "Type 'help' for help."
     )
 
     print(
@@ -121,7 +202,6 @@ def repl():
         code = code.strip()
 
         if not code:
-
             continue
 
         if code.lower() in (
@@ -154,7 +234,8 @@ def repl():
         except Exception as error:
 
             print(
-                f"Mink error: {error}"
+                f"Mink error: "
+                f"{error}"
             )
 
     print(
@@ -172,25 +253,33 @@ def doctor():
         "============"
     )
 
-    print(
-        "✓ Python runtime"
-    )
+    checks = [
 
-    print(
-        "✓ Mink Core"
-    )
+        ("Python runtime", True),
 
-    print(
-        "✓ Mink Parser"
-    )
+        ("Mink Core", True),
 
-    print(
-        "✓ Mink Executor"
-    )
+        ("Mink Parser", True),
 
-    print(
-        "✓ Mink IR"
-    )
+        ("Mink Executor", True),
+
+        ("Mink IR", True),
+
+    ]
+
+    for name, status in checks:
+
+        if status:
+
+            print(
+                f"✓ {name}"
+            )
+
+        else:
+
+            print(
+                f"✗ {name}"
+            )
 
     print()
 
@@ -211,21 +300,18 @@ def ai_status():
     )
 
     print(
-        "Provider: "
-        "automatic"
+        "Provider: automatic"
     )
 
     print(
-        "Status: "
-        "not configured"
+        "Status: not configured"
     )
 
     print()
 
     print(
-        "AI Manager will be "
-        "connected in a future "
-        "Mink release."
+        "AI Manager is "
+        "not connected yet."
     )
 
 
@@ -233,15 +319,17 @@ def main():
 
     args = sys.argv[1:]
 
+    # No arguments
+
     if not args:
 
         repl()
 
         return 0
 
-    command = args[0].lower()
+    # Help
 
-    if command in (
+    if args[0] in (
         "help",
         "--help",
         "-h"
@@ -251,7 +339,9 @@ def main():
 
         return 0
 
-    if command in (
+    # Version
+
+    if args[0] in (
         "version",
         "--version",
         "-v"
@@ -263,13 +353,37 @@ def main():
 
         return 0
 
-    if command == "repl":
+    # Direct code
+
+    if args[0] in (
+        "-c",
+        "--code"
+    ):
+
+        if len(args) < 2:
+
+            print(
+                "Mink error: "
+                "missing code"
+            )
+
+            return 1
+
+        return execute_code(
+            args[1]
+        )
+
+    # REPL
+
+    if args[0] == "repl":
 
         repl()
 
         return 0
 
-    if command == "run":
+    # Run
+
+    if args[0] == "run":
 
         if len(args) < 2:
 
@@ -284,7 +398,9 @@ def main():
             args[1]
         )
 
-    if command == "test":
+    # Tests
+
+    if args[0] == "test":
 
         print(
             "Mink test runner "
@@ -293,13 +409,17 @@ def main():
 
         return 0
 
-    if command == "doctor":
+    # Doctor
+
+    if args[0] == "doctor":
 
         doctor()
 
         return 0
 
-    if command == "ai":
+    # AI
+
+    if args[0] == "ai":
 
         if (
             len(args) > 1
@@ -318,9 +438,19 @@ def main():
 
         return 1
 
-    return run_file(
-        args[0]
+    # Unknown command
+
+    print(
+        f"Mink error: "
+        f"unknown command: "
+        f"{args[0]}"
     )
+
+    print(
+        "Try: mink help"
+    )
+
+    return 1
 
 
 if __name__ == "__main__":

@@ -1,0 +1,6 @@
+say "Mink project started"
+
+set score to 10
+add 5 to score
+
+say score

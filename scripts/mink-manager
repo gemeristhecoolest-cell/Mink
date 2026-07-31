@@ -1,0 +1,261 @@
+#!/bin/sh
+
+MINK_HOME="${MINK_HOME:-$HOME/.mink}"
+
+mkdir -p \
+    "$MINK_HOME/bin" \
+    "$MINK_HOME/models" \
+    "$MINK_HOME/cache" \
+    "$MINK_HOME/logs" \
+    "$MINK_HOME/config"
+
+COMMAND="$1"
+
+log() {
+    echo "$1"
+
+    echo "$(date '+%Y-%m-%d %H:%M:%S') $1" \
+        >> "$MINK_HOME/logs/manager.log"
+}
+
+setup() {
+
+    log "Preparing Mink..."
+
+    mkdir -p \
+        "$MINK_HOME/bin" \
+        "$MINK_HOME/models" \
+        "$MINK_HOME/cache" \
+        "$MINK_HOME/logs" \
+        "$MINK_HOME/config"
+
+    # Save installation information
+
+    uname -a \
+        > "$MINK_HOME/config/system.info"
+
+    # Create default configuration
+
+    if [ ! -f "$MINK_HOME/config/mink.conf" ]; then
+
+        cat > "$MINK_HOME/config/mink.conf" <<EOF
+MINK_HOME=$MINK_HOME
+AI_ENABLED=true
+AI_AUTOSTART=true
+AI_PROVIDER=local
+AI_PORT=8080
+EOF
+
+    fi
+
+    # Mark Mink initialized
+
+    touch "$MINK_HOME/config/initialized"
+
+    log "Mink environment initialized."
+
+    # Start background preparation
+
+    if [ -x "$HOME/mink/system/mink-daemon.sh" ]; then
+
+        log "Starting Mink background preparation..."
+
+        nohup "$HOME/mink/system/mink-daemon.sh" \
+            >> "$MINK_HOME/logs/daemon.log" \
+            2>&1 &
+
+        echo $! > "$MINK_HOME/mink.pid"
+
+        log "Mink background service started."
+
+    else
+
+        log "Warning: Mink daemon not found."
+
+    fi
+
+    log "Mink setup complete."
+
+}
+
+status() {
+
+    echo "Mink status"
+
+    echo "------------"
+
+    if [ -f "$MINK_HOME/config/initialized" ]; then
+
+        echo "Installation: initialized"
+
+    else
+
+        echo "Installation: not initialized"
+
+    fi
+
+    if [ -f "$MINK_HOME/status" ]; then
+
+        echo "Service: $(cat "$MINK_HOME/status")"
+
+    else
+
+        echo "Service: stopped"
+
+    fi
+
+    if [ -f "$MINK_HOME/mink.pid" ]; then
+
+        PID=$(cat "$MINK_HOME/mink.pid")
+
+        if kill -0 "$PID" 2>/dev/null; then
+
+            echo "Daemon: running (PID $PID)"
+
+        else
+
+            echo "Daemon: stopped"
+
+        fi
+
+    else
+
+        echo "Daemon: stopped"
+
+    fi
+
+}
+
+ai() {
+
+    echo "Mink AI status"
+
+    echo "--------------"
+
+    if [ -f "$MINK_HOME/config/ai-ready" ]; then
+
+        echo "Status: ready"
+
+    elif [ -f "$MINK_HOME/config/ai-preparing" ]; then
+
+        echo "Status: preparing"
+
+    else
+
+        echo "Status: not prepared"
+
+    fi
+
+    if [ -f "$MINK_HOME/config/mink.conf" ]; then
+
+        echo
+
+        echo "Configuration:"
+
+        grep '^AI_' \
+            "$MINK_HOME/config/mink.conf"
+
+    fi
+
+}
+
+start() {
+
+    if [ -x "$HOME/mink/system/mink-daemon.sh" ]; then
+
+        nohup "$HOME/mink/system/mink-daemon.sh" \
+            >> "$MINK_HOME/logs/daemon.log" \
+            2>&1 &
+
+        echo $! \
+            > "$MINK_HOME/mink.pid"
+
+        echo "Mink daemon started."
+
+    else
+
+        echo "Mink daemon not found."
+
+        exit 1
+
+    fi
+
+}
+
+stop() {
+
+    if [ -f "$MINK_HOME/mink.pid" ]; then
+
+        PID=$(cat "$MINK_HOME/mink.pid")
+
+        if kill -0 "$PID" 2>/dev/null; then
+
+            kill "$PID"
+
+            echo "Mink daemon stopped."
+
+        else
+
+            echo "Mink daemon is not running."
+
+        fi
+
+        rm -f "$MINK_HOME/mink.pid"
+
+    else
+
+        echo "Mink daemon is not running."
+
+    fi
+
+}
+
+case "$COMMAND" in
+
+    setup)
+
+        setup
+
+        ;;
+
+    status)
+
+        status
+
+        ;;
+
+    ai)
+
+        ai
+
+        ;;
+
+    start)
+
+        start
+
+        ;;
+
+    stop)
+
+        stop
+
+        ;;
+
+    *)
+
+        echo "Mink Manager"
+
+        echo
+
+        echo "Usage:"
+
+        echo "  mink setup"
+        echo "  mink status"
+        echo "  mink ai"
+        echo "  mink start"
+        echo "  mink stop"
+
+        ;;
+
+esac

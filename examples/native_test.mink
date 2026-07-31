@@ -1,0 +1,5 @@
+say "Hello from Mink Native"
+
+set name to "Montadar"
+
+say name

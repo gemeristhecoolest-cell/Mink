@@ -1,0 +1,50 @@
+#!/bin/sh
+
+MINK_HOME="${MINK_HOME:-$HOME/.mink}"
+
+MINK_BIN="$MINK_HOME/bin/mink"
+
+if [ ! -x "$MINK_BIN" ]; then
+
+    echo "Mink is not initialized."
+    echo "Run: mink setup"
+
+    exit 1
+
+fi
+
+case "$1" in
+
+    setup)
+
+        "$MINK_HOME/bin/mink-manager" setup
+
+        ;;
+
+    status)
+
+        if [ -f "$MINK_HOME/status" ]; then
+
+            echo "Mink status: $(cat "$MINK_HOME/status")"
+
+        else
+
+            echo "Mink status: not initialized"
+
+        fi
+
+        ;;
+
+    ai)
+
+        "$MINK_HOME/bin/mink-manager" ai
+
+        ;;
+
+    *)
+
+        "$MINK_BIN" "$@"
+
+        ;;
+
+esac

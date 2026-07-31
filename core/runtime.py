@@ -1,131 +1,375 @@
-"""
-Mink Runtime
-Mink 1.0
-"""
+from .expressions import ExpressionEvaluator
 
-from .context import Context
+from .ast import (
+    Say,
+    SetVariable,
+    Add,
+    Subtract,
+    If,
+    While,
+    For,
+    Break,
+    Continue,
+    Function,
+    Call,
+    Return
+)
 
 
-class Runtime:
+class ReturnSignal(Exception):
+
+    def __init__(self, value=None):
+
+        super().__init__()
+
+        self.value = value
+
+
+class BreakSignal(Exception):
+    pass
+
+
+class ContinueSignal(Exception):
+    pass
+
+
+class MinkRuntime:
 
     def __init__(self):
 
-        self.context = Context()
+        self.variables = {}
+
+        self.functions = {}
+
+    def value(self, expression):
+
+        if isinstance(
+            expression,
+            Call
+        ):
+
+            return self.call_function(
+                expression
+            )
+
+        evaluator = ExpressionEvaluator(
+            self.variables
+        )
+
+        return evaluator.evaluate(
+            expression
+        )
+
+    def call_function(
+        self,
+        call
+    ):
+
+        if call.name not in self.functions:
+
+            raise RuntimeError(
+                f"Function not found: "
+                f"{call.name}"
+            )
+
+        function = self.functions[
+            call.name
+        ]
+
+        if len(call.arguments) != len(
+            function.parameters
+        ):
+
+            raise RuntimeError(
+                f"Function {call.name} "
+                f"expects "
+                f"{len(function.parameters)} "
+                f"arguments"
+            )
+
+        old_variables = self.variables
+
+        local_variables = {}
+
+        for name, argument in zip(
+            function.parameters,
+            call.arguments
+        ):
+
+            local_variables[
+                name
+            ] = self.value(
+                argument
+            )
+
+        self.variables = {
+            **old_variables,
+            **local_variables
+        }
+
+        try:
+
+            self.execute_block(
+                function.body
+            )
+
+        except ReturnSignal as signal:
+
+            self.variables = old_variables
+
+            return signal.value
+
+        self.variables = old_variables
+
+        return None
 
     def execute(
         self,
-        instruction
+        node
     ):
 
-        action = instruction.action
-        args = instruction.arguments
+        # FUNCTION
 
-        # =========================
+        if isinstance(
+            node,
+            Function
+        ):
+
+            self.functions[
+                node.name
+            ] = node
+
+            return
+
         # SAY
-        # =========================
 
-        if action == "say":
+        if isinstance(
+            node,
+            Say
+        ):
 
-            value = args["value"]
-
-            # Variable lookup
-            if (
-                isinstance(value, str)
-                and self.context.has_variable(
-                    value
+            print(
+                self.value(
+                    node.value
                 )
-            ):
-
-                value = (
-                    self.context.get_variable(
-                        value
-                    )
-                )
-
-            print(value)
+            )
 
             return
 
-        # =========================
         # SET
-        # =========================
 
-        if action == "set":
+        if isinstance(
+            node,
+            SetVariable
+        ):
 
-            self.context.set_variable(
-                args["name"],
-                args["value"]
+            self.variables[
+                node.name
+            ] = self.value(
+                node.value
             )
 
             return
 
-        # =========================
         # ADD
-        # =========================
 
-        if action == "add":
+        if isinstance(
+            node,
+            Add
+        ):
 
-            name = args["name"]
+            amount = self.value(
+                node.amount
+            )
 
-            if not self.context.has_variable(
-                name
+            current = self.variables.get(
+                node.name,
+                0
+            )
+
+            self.variables[
+                node.name
+            ] = current + amount
+
+            return
+
+        # SUBTRACT
+
+        if isinstance(
+            node,
+            Subtract
+        ):
+
+            amount = self.value(
+                node.amount
+            )
+
+            current = self.variables.get(
+                node.name,
+                0
+            )
+
+            self.variables[
+                node.name
+            ] = current - amount
+
+            return
+
+        # CALL
+
+        if isinstance(
+            node,
+            Call
+        ):
+
+            self.call_function(
+                node
+            )
+
+            return
+
+        # IF
+
+        if isinstance(
+            node,
+            If
+        ):
+
+            if self.value(
+                node.condition
             ):
 
-                print(
-                    "Mink Error: Unknown variable:",
-                    name
+                self.execute_block(
+                    node.body
                 )
 
-                return
+            else:
 
-            current = (
-                self.context.get_variable(
-                    name
+                self.execute_block(
+                    node.else_body
                 )
-            )
-
-            value = args["value"]
-
-            self.context.set_variable(
-                name,
-                current + value
-            )
 
             return
 
-        # =========================
-        # ERROR
-        # =========================
+        # WHILE
 
-        if action == "error":
+        if isinstance(
+            node,
+            While
+        ):
 
-            print(
-                "Mink Error:",
-                args["message"]
-            )
+            safety = 0
+
+            while self.value(
+                node.condition
+            ):
+
+                try:
+
+                    self.execute_block(
+                        node.body
+                    )
+
+                except BreakSignal:
+
+                    break
+
+                except ContinueSignal:
+
+                    pass
+
+                safety += 1
+
+                if safety > 100000:
+
+                    raise RuntimeError(
+                        "Possible infinite loop"
+                    )
 
             return
 
-        # =========================
-        # UNKNOWN
-        # =========================
+        # FOR
 
-        if action == "unknown":
+        if isinstance(
+            node,
+            For
+        ):
 
-            print(
-                "Mink Error: I don't understand:",
-                args["original"]
+            iterable = self.value(
+                node.iterable
             )
+
+            for item in iterable:
+
+                self.variables[
+                    node.variable
+                ] = item
+
+                try:
+
+                    self.execute_block(
+                        node.body
+                    )
+
+                except BreakSignal:
+
+                    break
+
+                except ContinueSignal:
+
+                    continue
 
             return
 
-    def run(
+        # BREAK
+
+        if isinstance(
+            node,
+            Break
+        ):
+
+            raise BreakSignal()
+
+        # CONTINUE
+
+        if isinstance(
+            node,
+            Continue
+        ):
+
+            raise ContinueSignal()
+
+        # RETURN
+
+        if isinstance(
+            node,
+            Return
+        ):
+
+            value = None
+
+            if node.value:
+
+                value = self.value(
+                    node.value
+                )
+
+            raise ReturnSignal(
+                value
+            )
+
+        raise RuntimeError(
+            "Unknown Mink AST node: "
+            + type(node).__name__
+        )
+
+    def execute_block(
         self,
-        program
+        statements
     ):
 
-        for instruction in program:
+        for statement in statements:
 
             self.execute(
-                instruction
+                statement
             )
