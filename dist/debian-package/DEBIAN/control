@@ -5,5 +5,5 @@ Priority: optional
 Architecture: arm64
 Maintainer: Mink Project
 Description: Mink programming language
- A native programming language, compiler,
+ Mink is a native programming language with a compiler,
  bytecode runtime, and virtual machine.

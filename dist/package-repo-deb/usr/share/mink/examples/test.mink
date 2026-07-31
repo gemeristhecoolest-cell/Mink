@@ -1,0 +1,6 @@
+say "Welcome to Mink 0.3"
+
+set score to 10
+add 5 to score
+
+say score
