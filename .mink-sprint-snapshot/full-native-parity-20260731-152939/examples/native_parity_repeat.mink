@@ -1,0 +1,5 @@
+Repeat 3 times
+    Say "Mink is alive"
+End
+
+Say "Finished"

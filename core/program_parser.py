@@ -6,21 +6,60 @@ from .ast import (
     Subtract,
     If,
     While,
-    For,
-    Break,
-    Continue,
     Function,
     Call,
-    Return
 )
 
 
 class ProgramParser:
+    """
+    Canonical Mink program parser.
+
+    Supported syntax:
+
+        Say "Hello"
+
+        Set score to 10
+        Set name to "Mink"
+
+        Add 5 to score
+        Subtract 3 from score
+
+        If score is greater than 10
+            Say "High"
+        Else
+            Say "Low"
+        End
+
+        While count is less than 3
+            Add 1 to count
+            Say count
+        End
+
+        Repeat 3 times
+            Say "Hello"
+        End
+
+    Nested control-flow blocks are supported.
+
+    Function definitions continue to use:
+
+        Function greet:
+            Say "Hello"
+        End
+
+    Function calls:
+
+        greet()
+
+    """
 
     def parse(self, source):
-
         lines = source.splitlines()
 
+        # Keep indentation because it is useful for legacy
+        # function syntax, but control-flow blocks primarily
+        # use explicit End markers.
         lines = [
             line
             for line in lines
@@ -31,46 +70,134 @@ class ProgramParser:
         statements, _ = self._parse_block(
             lines,
             0,
-            0
+            stop_tokens=None
         )
 
         return Program(statements)
 
-    def _indent(self, line):
+    # ---------------------------------------------------------
+    # Helpers
+    # ---------------------------------------------------------
 
-        return len(line) - len(
-            line.lstrip()
+    def _indent(self, line):
+        return len(line) - len(line.lstrip())
+
+    def _is_end(self, text):
+        return text.lower() == "end"
+
+    def _is_else(self, text):
+        return text.lower() == "else"
+
+    def _parse_value_or_call(self, value):
+        """
+        Convert a function-call-looking value into Call AST.
+        Otherwise return the raw value string, matching the
+        existing SetVariable behavior.
+        """
+
+        value = value.strip()
+
+        if "(" in value and value.endswith(")"):
+            name = value.split("(", 1)[0].strip()
+
+            args = value[
+                len(name) + 1:-1
+            ].strip()
+
+            arguments = []
+
+            if args:
+                arguments = [
+                    x.strip()
+                    for x in args.split(",")
+                ]
+
+            return Call(
+                name,
+                arguments
+            )
+
+        return value
+
+    def _parse_call(self, text):
+        name = text.split(
+            "(",
+            1
+        )[0].strip()
+
+        args = text[
+            len(name) + 1:-1
+        ].strip()
+
+        arguments = []
+
+        if args:
+            arguments = [
+                x.strip()
+                for x in args.split(",")
+            ]
+
+        return Call(
+            name,
+            arguments
         )
+
+    # ---------------------------------------------------------
+    # Block parser
+    # ---------------------------------------------------------
 
     def _parse_block(
         self,
         lines,
         index,
-        indent
+        stop_tokens=None
     ):
+        """
+        Parse statements until:
+
+            End
+            Else
+
+        or end-of-file.
+
+        Returns:
+
+            (statements, next_index)
+
+        Explicit End markers are consumed by the block parser.
+        """
+
+        if stop_tokens is None:
+            stop_tokens = set()
 
         statements = []
 
         while index < len(lines):
 
-            line = lines[index]
+            raw_line = lines[index]
+            text = raw_line.strip()
 
-            current_indent = self._indent(
-                line
-            )
-
-            if current_indent < indent:
-                break
-
-            if current_indent > indent:
+            if not text:
                 index += 1
                 continue
 
-            text = line.strip()
+            lower = text.lower()
 
+            # Stop markers belong to the parent block.
+            if lower in stop_tokens:
+                break
+
+            if lower == "end":
+                break
+
+            if lower == "else":
+                break
+
+            # -------------------------------------------------
             # SAY
+            # -------------------------------------------------
 
-            if text.lower().startswith("say "):
+            if lower.startswith("say "):
 
                 statements.append(
                     Say(
@@ -81,9 +208,11 @@ class ProgramParser:
                 index += 1
                 continue
 
+            # -------------------------------------------------
             # SET
+            # -------------------------------------------------
 
-            if text.lower().startswith("set "):
+            if lower.startswith("set "):
 
                 parts = text.split(
                     " to ",
@@ -92,55 +221,26 @@ class ProgramParser:
 
                 if len(parts) == 2:
 
+                    variable = parts[0][4:].strip()
                     value = parts[1].strip()
 
-                    # Detect function call
-
-                    if "(" in value and value.endswith(")"):
-
-                        name = value.split(
-                            "(",
-                            1
-                        )[0].strip()
-
-                        args = value[
-                            len(name) + 1:-1
-                        ].strip()
-
-                        arguments = []
-
-                        if args:
-
-                            arguments = [
-                                x.strip()
-                                for x in args.split(",")
-                            ]
-
-                        statements.append(
-                            SetVariable(
-                                parts[0][4:].strip(),
-                                Call(
-                                    name,
-                                    arguments
-                                )
-                            )
-                        )
-
-                    else:
-
-                        statements.append(
-                            SetVariable(
-                                parts[0][4:].strip(),
+                    statements.append(
+                        SetVariable(
+                            variable,
+                            self._parse_value_or_call(
                                 value
                             )
                         )
+                    )
 
                 index += 1
                 continue
 
+            # -------------------------------------------------
             # ADD
+            # -------------------------------------------------
 
-            if text.lower().startswith("add "):
+            if lower.startswith("add "):
 
                 parts = text.split(
                     " to ",
@@ -159,9 +259,11 @@ class ProgramParser:
                 index += 1
                 continue
 
+            # -------------------------------------------------
             # SUBTRACT
+            # -------------------------------------------------
 
-            if text.lower().startswith("subtract "):
+            if lower.startswith("subtract "):
 
                 parts = text.split(
                     " from ",
@@ -180,113 +282,64 @@ class ProgramParser:
                 index += 1
                 continue
 
-            # FUNCTION
-
-            if (
-                text.lower().startswith("function ")
-                and text.endswith(":")
-            ):
-
-                definition = text[
-                    9:-1
-                ].strip()
-
-                parts = definition.split()
-
-                name = parts[0]
-
-                parameters = parts[1:]
-
-                body, index = self._parse_block(
-                    lines,
-                    index + 1,
-                    indent + 4
-                )
-
-                statements.append(
-                    Function(
-                        name,
-                        parameters,
-                        body
-                    )
-                )
-
-                continue
-
-            # Standalone function call
-
-            if (
-                "(" in text
-                and text.endswith(")")
-            ):
-
-                name = text.split(
-                    "(",
-                    1
-                )[0].strip()
-
-                args = text[
-                    len(name) + 1:-1
-                ].strip()
-
-                arguments = []
-
-                if args:
-
-                    arguments = [
-                        x.strip()
-                        for x in args.split(",")
-                    ]
-
-                statements.append(
-                    Call(
-                        name,
-                        arguments
-                    )
-                )
-
-                index += 1
-                continue
-
+            # -------------------------------------------------
             # IF
+            #
+            # Supported:
+            #
+            # If condition
+            #     ...
+            # Else
+            #     ...
+            # End
+            #
+            # Also accepts legacy:
+            #
+            # If condition:
+            #     ...
+            # Else:
+            #     ...
+            # -------------------------------------------------
 
-            if (
-                text.lower().startswith("if ")
-                and text.endswith(":")
-            ):
+            if lower.startswith("if "):
 
-                condition = text[
-                    3:-1
-                ].strip()
+                condition = text[3:].strip()
+
+                if condition.endswith(":"):
+                    condition = condition[:-1].strip()
 
                 body, next_index = self._parse_block(
                     lines,
                     index + 1,
-                    indent + 4
+                    stop_tokens={"else", "end"}
                 )
 
                 else_body = []
 
                 index = next_index
 
+                # ELSE
                 if index < len(lines):
 
-                    next_line = lines[index]
+                    else_text = lines[index].strip().lower()
 
-                    if (
-                        self._indent(next_line)
-                        == indent
-                        and next_line.strip().lower()
-                        == "else:"
+                    if else_text in (
+                        "else",
+                        "else:"
                     ):
 
                         else_body, index = (
                             self._parse_block(
                                 lines,
                                 index + 1,
-                                indent + 4
+                                stop_tokens={"end"}
                             )
                         )
+
+                # Consume END
+                if index < len(lines):
+                    if lines[index].strip().lower() == "end":
+                        index += 1
 
                 statements.append(
                     If(
@@ -298,22 +351,31 @@ class ProgramParser:
 
                 continue
 
+            # -------------------------------------------------
             # WHILE
+            #
+            # While condition
+            #     ...
+            # End
+            # -------------------------------------------------
 
-            if (
-                text.lower().startswith("while ")
-                and text.endswith(":")
-            ):
+            if lower.startswith("while "):
 
-                condition = text[
-                    6:-1
-                ].strip()
+                condition = text[6:].strip()
+
+                if condition.endswith(":"):
+                    condition = condition[:-1].strip()
 
                 body, index = self._parse_block(
                     lines,
                     index + 1,
-                    indent + 4
+                    stop_tokens={"end"}
                 )
+
+                # Consume END
+                if index < len(lines):
+                    if lines[index].strip().lower() == "end":
+                        index += 1
 
                 statements.append(
                     While(
@@ -324,77 +386,133 @@ class ProgramParser:
 
                 continue
 
-            # FOR
+            # -------------------------------------------------
+            # REPEAT
+            #
+            # Repeat 3 times
+            #     ...
+            # End
+            #
+            # The existing AST may not have Repeat.
+            # We dynamically import it if available.
+            # -------------------------------------------------
+
+            if lower.startswith("repeat ") and lower.endswith(" times"):
+
+                try:
+
+                    from .ast import Repeat
+
+                    count_text = text[
+                        len("Repeat "):-len(" times")
+                    ].strip()
+
+                    body, index = self._parse_block(
+                        lines,
+                        index + 1,
+                        stop_tokens={"end"}
+                    )
+
+                    if index < len(lines):
+                        if lines[index].strip().lower() == "end":
+                            index += 1
+
+                    statements.append(
+                        Repeat(
+                            count_text,
+                            body
+                        )
+                    )
+
+                    continue
+
+                except ImportError:
+
+                    # If Repeat does not exist in the current AST,
+                    # do not silently consume the block as normal
+                    # statements. Raise a useful error.
+                    raise RuntimeError(
+                        "Mink parser requires a Repeat AST node "
+                        "for 'Repeat N times' syntax."
+                    )
+
+            # -------------------------------------------------
+            # FUNCTION
+            #
+            # Function greet:
+            #     ...
+            # End
+            #
+            # Legacy indentation-based functions are also
+            # tolerated.
+            # -------------------------------------------------
 
             if (
-                text.lower().startswith("for ")
-                and " in " in text
-                and text.endswith(":")
+                lower.startswith("function ")
             ):
 
-                content = text[
-                    4:-1
+                definition = text[
+                    len("function "):
                 ].strip()
 
-                variable, iterable = content.split(
-                    " in ",
-                    1
-                )
+                if definition.endswith(":"):
+                    definition = definition[:-1].strip()
+
+                parts = definition.split()
+
+                if not parts:
+                    index += 1
+                    continue
+
+                name = parts[0]
+
+                parameters = parts[1:]
 
                 body, index = self._parse_block(
                     lines,
                     index + 1,
-                    indent + 4
+                    stop_tokens={"end"}
                 )
 
+                if index < len(lines):
+                    if lines[index].strip().lower() == "end":
+                        index += 1
+
                 statements.append(
-                    For(
-                        variable.strip(),
-                        iterable.strip(),
+                    Function(
+                        name,
+                        parameters,
                         body
                     )
                 )
 
                 continue
 
-            # BREAK
+            # -------------------------------------------------
+            # STANDALONE FUNCTION CALL
+            # -------------------------------------------------
 
-            if text.lower() == "break":
-
-                statements.append(
-                    Break()
-                )
-
-                index += 1
-                continue
-
-            # CONTINUE
-
-            if text.lower() == "continue":
+            if (
+                "(" in text
+                and text.endswith(")")
+            ):
 
                 statements.append(
-                    Continue()
-                )
-
-                index += 1
-                continue
-
-            # RETURN
-
-            if text.lower().startswith("return"):
-
-                value = text[
-                    6:
-                ].strip()
-
-                statements.append(
-                    Return(
-                        value or None
+                    self._parse_call(
+                        text
                     )
                 )
 
                 index += 1
                 continue
+
+            # -------------------------------------------------
+            # UNKNOWN STATEMENT
+            #
+            # Preserve old behavior by skipping unknown lines.
+            # This is important for compatibility with the
+            # existing parser.
+            # -------------------------------------------------
 
             index += 1
 

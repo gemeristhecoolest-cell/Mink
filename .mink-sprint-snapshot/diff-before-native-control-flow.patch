@@ -1,0 +1,347 @@
+diff --git a/core/executor.py b/core/executor.py
+index 8985fad..0a97831 100644
+--- a/core/executor.py
++++ b/core/executor.py
+@@ -1,15 +1,70 @@
++from core.conditions import ConditionEvaluator
++from core.control_flow import ControlFlow
+ from .parser import Parser
+ from .context import Context
+ 
+ 
+ class Executor:
+ 
++
++    def resolve_value(self, value):
++
++        if not isinstance(value, str):
++            return value
++
++        value = value.strip()
++
++        # Quoted string
++        if (
++            len(value) >= 2
++            and value[0] == '"'
++            and value[-1] == '"'
++        ):
++            return value[1:-1]
++
++        # Integer
++        try:
++            return int(value)
++        except ValueError:
++            pass
++
++        # Float
++        try:
++            return float(value)
++        except ValueError:
++            pass
++
++        # Boolean
++        if value.lower() == "true":
++            return True
++
++        if value.lower() == "false":
++            return False
++
++        # Existing variable
++        if hasattr(self, "variables"):
++            if value in self.variables:
++                return self.variables[value]
++
++        return value
++
++
++    def evaluate_condition(self, condition):
++        return self.conditions.evaluate(condition)
++
++
+     def __init__(self):
+ 
+         self.parser = Parser()
+ 
+         self.context = Context()
+ 
++        self.variables = {}
++
++        self.conditions = ConditionEvaluator(self.variables)
++
++        self.control = ControlFlow(self)
++
+     def convert_value(
+         self,
+         value
+diff --git a/examples/hello.mink b/examples/hello.mink
+index fa37f3d..1a72da6 100644
+--- a/examples/hello.mink
++++ b/examples/hello.mink
+@@ -1,7 +1,6 @@
+-Say "Hello from Mink"
++Say "Hello from Mink!"
+ 
+ Set score to 10
+-
+ Add 5 to score
+ 
+ Say score
+diff --git a/examples/native_test.mink b/examples/native_test.mink
+index dc10770..85b8624 100644
+--- a/examples/native_test.mink
++++ b/examples/native_test.mink
+@@ -1,5 +1,5 @@
+-say "Hello from Mink Native"
++Say "Hello from the real Mink language!"
+ 
+-set name to "Montadar"
+-
+-say name
++Set score to 10
++Add 5 to score
++Say score
+diff --git a/native/mink.cpp b/native/mink.cpp
+index cd23ad2..ce7d4d9 100644
+--- a/native/mink.cpp
++++ b/native/mink.cpp
+@@ -7,12 +7,13 @@
+ #include <iostream>
+ #include <sstream>
+ #include <string>
++#include <stdexcept>
+ 
+ using namespace std;
+ 
+-static string readFile(
+-    const string& path
+-) {
++static const char* MINK_VERSION = "0.5.0";
++
++static string readFile(const string& path) {
+     ifstream file(path);
+ 
+     if (!file) {
+@@ -27,99 +28,160 @@ static string readFile(
+     return buffer.str();
+ }
+ 
+-static void printHelp() {
++static int runSource(const string& source) {
++    MinkLexer lexer;
++
++    auto tokens =
++        lexer.tokenize(source);
++
++    MinkParser parser;
++
++    auto program =
++        parser.parse(tokens);
++
++    MinkCompiler compiler;
+ 
+-    cout <<
+-        "Mink Programming Language\n"
+-        "\n"
+-        "Usage:\n"
+-        "  mink <file.mink>       Run a Mink program\n"
+-        "  mink --version         Show Mink version\n"
+-        "  mink --help            Show this help\n"
+-        "\n"
+-        "Examples:\n"
+-        "  mink hello.mink\n"
+-        "  mink examples/hello.mink\n";
++    auto bytecode =
++        compiler.compile(program);
++
++    MinkVM vm;
++
++    vm.run(bytecode);
++
++    return 0;
+ }
+ 
+-int main(
+-    int argc,
+-    char** argv
+-) {
++static int runFile(const string& filename) {
++    return runSource(
++        readFile(filename)
++    );
++}
+ 
+-    try {
++static void printVersion() {
++    cout
++        << "Mink "
++        << MINK_VERSION
++        << '\n';
++}
+ 
+-        if (argc < 2) {
++static void printHelp() {
++    cout
++        << "Mink "
++        << MINK_VERSION
++        << "\n"
++        << "Mink Programming Language\n"
++        << "\n"
++        << "Usage:\n"
++        << "  mink                       Start the Mink interactive console\n"
++        << "  mink <file>.mink           Run a Mink program\n"
++        << "  mink -c \"<code>\"            Execute Mink code directly\n"
++        << "  mink --code \"<code>\"        Execute Mink code directly\n"
++        << "  mink --version             Show Mink version\n"
++        << "  mink --help                Show this help\n"
++        << "\n"
++        << "Examples:\n"
++        << "  mink examples/hello.mink\n"
++        << "  mink -c \"print(15)\"\n"
++        << "  mink --version\n"
++        << "  mink --help\n";
++}
+ 
+-            printHelp();
++static void repl() {
++    cout
++        << "Mink "
++        << MINK_VERSION
++        << '\n'
++        << "Interactive console\n"
++        << "Type 'exit' or 'quit' to leave.\n"
++        << '\n';
+ 
+-            return 0;
++    string code;
++
++    while (true) {
++        cout << ">>> ";
++
++        if (!getline(cin, code)) {
++            cout << '\n';
++            break;
+         }
+ 
+-        string argument =
+-            argv[1];
++        if (code.empty()) {
++            continue;
++        }
+ 
+         if (
+-            argument == "--version" ||
+-            argument == "-v"
++            code == "exit" ||
++            code == "quit"
+         ) {
++            break;
++        }
+ 
+-            cout <<
+-                "Mink 0.1.0-alpha\n";
++        try {
++            runSource(code);
++        }
++        catch (const exception& error) {
++            cerr
++                << "Mink error: "
++                << error.what()
++                << '\n';
++        }
++    }
++}
++
++int main(int argc, char** argv) {
++    try {
+ 
++        // No arguments = REPL
++        if (argc < 2) {
++            repl();
+             return 0;
+         }
+ 
++        string argument = argv[1];
++
++        // Help
+         if (
+             argument == "--help" ||
+-            argument == "-h"
++            argument == "-h" ||
++            argument == "help"
+         ) {
+-
+             printHelp();
+-
+             return 0;
+         }
+ 
+-        string source =
+-            readFile(
+-                argument
+-            );
+-
+-        MinkLexer lexer;
+-
+-        auto tokens =
+-            lexer.tokenize(
+-                source
+-            );
+-
+-        MinkParser parser;
+-
+-        auto program =
+-            parser.parse(
+-                tokens
+-            );
+-
+-        MinkCompiler compiler;
++        // Version
++        if (
++            argument == "--version" ||
++            argument == "-v" ||
++            argument == "version"
++        ) {
++            printVersion();
++            return 0;
++        }
+ 
+-        auto bytecode =
+-            compiler.compile(
+-                program
+-            );
++        // Direct code
++        if (
++            argument == "-c" ||
++            argument == "--code"
++        ) {
++            if (argc < 3) {
++                cerr
++                    << "Mink error: missing code\n";
+ 
+-        MinkVM vm;
++                return 1;
++            }
+ 
+-        vm.run(
+-            bytecode
+-        );
++            return runSource(argv[2]);
++        }
+ 
+-        return 0;
++        // File execution
++        return runFile(argument);
+ 
+-    } catch (
+-        const exception& error
+-    ) {
++    }
++    catch (const exception& error) {
+ 
+-        cerr <<
+-            "Mink error: "
++        cerr
++            << "Mink error: "
+             << error.what()
+             << '\n';
+ 

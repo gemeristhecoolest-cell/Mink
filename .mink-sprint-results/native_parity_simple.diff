@@ -1,0 +1,8 @@
+--- .mink-sprint-results/native_parity_simple.python.out	2026-07-31 15:27:14.481982931 +0300
++++ .mink-sprint-results/native_parity_simple.native.out	2026-07-31 15:27:14.513982931 +0300
+@@ -1,4 +1,4 @@
+ Mink native parity
+ 10
+ 15
+-12
++15

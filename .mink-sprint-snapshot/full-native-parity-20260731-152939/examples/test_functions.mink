@@ -1,0 +1,12 @@
+function greet name:
+    say "Hello"
+    say name
+
+greet("Montadar")
+
+function add a b:
+    return a + b
+
+set result to add(5, 10)
+
+say result

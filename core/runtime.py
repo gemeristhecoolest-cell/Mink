@@ -12,10 +12,11 @@ from .ast import (
     Continue,
     Function,
     Call,
-    Return
-)
+    Return,
+    Repeat)
 
 
+from .conditions import ConditionEvaluator
 class ReturnSignal(Exception):
 
     def __init__(self, value=None):
@@ -42,23 +43,44 @@ class MinkRuntime:
         self.functions = {}
 
     def value(self, expression):
+        """
+        Evaluate a Mink expression.
 
-        if isinstance(
-            expression,
-            Call
-        ):
+        Natural-language conditions are evaluated by
+        ConditionEvaluator. Normal expressions continue
+        through ExpressionEvaluator.
+        """
 
-            return self.call_function(
-                expression
-            )
+        if not isinstance(expression, str):
+            return expression
 
-        evaluator = ExpressionEvaluator(
-            self.variables
+        expression = expression.strip()
+
+        if not expression:
+            return None
+
+        lower = expression.lower()
+
+        condition_markers = (
+            " is greater than ",
+            " is less than ",
+            " is equal to ",
+            " is not equal to ",
+            " is greater than or equal to ",
+            " is less than or equal to ",
+            " is greater or equal to ",
+            " is less or equal to ",
+            " equals ",
         )
 
-        return evaluator.evaluate(
-            expression
-        )
+        if any(marker in lower for marker in condition_markers):
+            evaluator = ConditionEvaluator(self.variables)
+            return evaluator.evaluate(expression)
+
+        from .expressions import ExpressionEvaluator
+
+        evaluator = ExpressionEvaluator(self.variables)
+        return evaluator.evaluate(expression)
 
     def call_function(
         self,
@@ -357,6 +379,44 @@ class MinkRuntime:
             raise ReturnSignal(
                 value
             )
+
+        # REPEAT
+        #
+        # Repeat N times
+        #     ...
+        # End
+
+        if isinstance(node, Repeat):
+
+            count = self.value(
+                node.count
+            )
+
+            try:
+                count = int(count)
+
+            except (
+                TypeError,
+                ValueError
+            ) as error:
+
+                raise RuntimeError(
+                    f"Invalid Repeat count: {node.count}"
+                ) from error
+
+            if count < 0:
+
+                raise RuntimeError(
+                    "Repeat count cannot be negative"
+                )
+
+            for _ in range(count):
+
+                self.execute_block(
+                    node.body
+                )
+
+            return
 
         raise RuntimeError(
             "Unknown Mink AST node: "

@@ -1,0 +1,5 @@
+--- .mink-sprint-results/native_parity_while.python.out	2026-07-31 15:27:14.817982931 +0300
++++ .mink-sprint-results/native_parity_while.native.out	2026-07-31 15:27:14.861982931 +0300
+@@ -1 +1,2 @@
++1
+ Finished

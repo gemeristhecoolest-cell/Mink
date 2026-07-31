@@ -1,0 +1,12 @@
+Set score to 15
+
+If score is greater than 10
+    Say "High score"
+
+    Repeat 3 times
+        Say "Mink is alive"
+    End
+
+Else
+    Say "Keep trying"
+End

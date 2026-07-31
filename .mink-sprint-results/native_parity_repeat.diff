@@ -1,0 +1,5 @@
+--- .mink-sprint-results/native_parity_repeat.python.out	2026-07-31 15:27:14.989982931 +0300
++++ .mink-sprint-results/native_parity_repeat.native.out	2026-07-31 15:27:15.025982931 +0300
+@@ -1 +1,2 @@
++Mink is alive
+ Finished

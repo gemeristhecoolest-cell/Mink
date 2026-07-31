@@ -1,0 +1,10 @@
+Say "Mink native parity"
+
+Set x to 10
+Say x
+
+Add 5 to x
+Say x
+
+Subtract 3 from x
+Say x

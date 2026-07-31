@@ -1,0 +1,9 @@
+say "High score"
+
+set count to 0
+
+while count < 3:
+    say count
+    add 1 to count
+
+say "Done"

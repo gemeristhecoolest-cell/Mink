@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+
+echo ""
+echo "Mink installed successfully."
+echo ""
+echo "Run:"
+echo "  mink"
+echo ""
+echo "Run a program:"
+echo "  mink program.mink"
+echo ""
+
+exit 0

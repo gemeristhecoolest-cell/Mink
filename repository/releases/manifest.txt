@@ -1,0 +1,14 @@
+Mink Release
+============
+
+Version: 0.1.0
+Architecture: arm64
+
+Package:
+mink_0.1.0_arm64.deb
+
+Native binary:
+dist/bin/mink
+
+Status:
+Debian package built successfully.

@@ -1,14 +1,69 @@
+from core.conditions import ConditionEvaluator
+from core.control_flow import ControlFlow
 from .parser import Parser
 from .context import Context
 
 
 class Executor:
 
+
+    def resolve_value(self, value):
+
+        if not isinstance(value, str):
+            return value
+
+        value = value.strip()
+
+        # Quoted string
+        if (
+            len(value) >= 2
+            and value[0] == '"'
+            and value[-1] == '"'
+        ):
+            return value[1:-1]
+
+        # Integer
+        try:
+            return int(value)
+        except ValueError:
+            pass
+
+        # Float
+        try:
+            return float(value)
+        except ValueError:
+            pass
+
+        # Boolean
+        if value.lower() == "true":
+            return True
+
+        if value.lower() == "false":
+            return False
+
+        # Existing variable
+        if hasattr(self, "variables"):
+            if value in self.variables:
+                return self.variables[value]
+
+        return value
+
+
+    def evaluate_condition(self, condition):
+        return self.conditions.evaluate(condition)
+
+
     def __init__(self):
 
         self.parser = Parser()
 
         self.context = Context()
+
+        self.variables = {}
+
+        self.conditions = ConditionEvaluator(self.variables)
+
+        self.control = ControlFlow(self)
 
     def convert_value(
         self,

@@ -117,3 +117,9 @@ class Return(Node):
     ):
 
         self.value = value
+
+
+class Repeat:
+    def __init__(self, count, body):
+        self.count = count
+        self.body = body

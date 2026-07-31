@@ -1,0 +1,9 @@
+Package: mink
+Version: 0.1.0
+Section: devel
+Priority: optional
+Architecture: aarch64
+Maintainer: Mink Project
+Description: Mink programming language
+ A native programming language, compiler, bytecode runtime,
+ and virtual machine.

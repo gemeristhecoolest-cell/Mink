@@ -1,0 +1,8 @@
+Set count to 0
+
+While count is less than 5
+    Add 1 to count
+    Say count
+End
+
+Say "Finished"

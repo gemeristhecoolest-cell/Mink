@@ -1,5 +1,5 @@
-say "Hello from Mink Native"
+Say "Hello from the real Mink language!"
 
-set name to "Montadar"
-
-say name
+Set score to 10
+Add 5 to score
+Say score

@@ -1,0 +1,10 @@
+set fruits to ["Apple", "Banana", "Orange"]
+
+say fruits[0]
+say fruits[1]
+say fruits[2]
+
+for fruit in fruits:
+    say fruit
+
+say "Lists work!"
